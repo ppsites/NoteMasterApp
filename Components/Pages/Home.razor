@@ -1,0 +1,139 @@
+﻿@page "/"
+@using NotesApp.Models
+@using NotesApp.Services
+@inject NoteService NoteService
+@rendermode InteractiveServer
+<PageTitle>NotesApplication</PageTitle>
+<div class="container my-4">
+    <h1 class="text-center mb-4">My Notes Application</h1>
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <h3 class="card-title">Create a New Note</h3>
+            <EditForm Model="@newNote" OnValidSubmit="CreateNote">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="title" class="form-label">Title</label>
+                        <InputText id="title" class="form-control" @bind-Value="newNote.Title" placeholder="Enter title" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="priority" class="form-label">Priority</label>
+                        <InputSelect id="priority" class="form-select" @bind-Value="newNote.Priority">
+                            <option>Low</option>
+                            <option>Medium</option>
+                            <option>High</option>
+                        </InputSelect>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="content" class="form-label">Content</label>
+                    <InputTextArea id="content" class="form-control" rows="3" @bind-Value="newNote.Content" placeholder="Enter content" />
+                 </div>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Add Note</button>
+            </EditForm>
+        </div>
+    </div>
+    @if (notes != null && notes.Any())
+    {
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @foreach (var note in notes)
+            {
+                <div class="col">
+                    <div class="card shadow h-100" style="background-color: @(GetColor(note.Priority)); border: none;">
+                        <div class="card-body">
+                            @if (editingNoteId == note.Id)
+                            {
+                                <EditForm Model="@note" OnValidSubmit="() => SaveEdit(note)">
+                                    <DataAnnotationsValidator />
+                                    <ValidationSummary />
+                                    <div class="mb-3">
+                                        <InputText class="form-control" @bind-Value="note.Title" placeholder="Edit title" />
+                                        <ValidationMessage For="@(() => note.Title)" />
+                                    </div>
+                                    <div class="mb-3">
+                                        <InputTextArea class="form-control" rows="3" @bind-Value="note.Content" placeholder="Edit content" />
+                                        <ValidationMessage For="@(() => note.Content)" />
+                                    </div>
+                                    <div class="mb-3">
+                                        <InputSelect class="form-select" @bind-Value="note.Priority">
+                                            <option>Low</option>
+                                            <option>Medium</option>
+                                            <option>High</option>
+                                        </InputSelect>
+                                    </div>
+                                    <button type="submit" class="btn btn-success me-2"><i class="bi bi-save"></i> Save</button>
+                                    <button type="button" class="btn btn-secondary" @onclick="CancelEdit"><i class="bi bi-x-circle"></i> Cancel</button>
+                                </EditForm>
+                            }
+                            else
+                            {
+                                <h4 class="card-title">@note.Title</h4>
+                                <p class="card-text">@note.Content</p>
+                                <p class="card-text"><small class="text-muted">Priority: @note.Priority</small></p>
+                                <p class="card-text"><small class="text-muted">Created: @note.CreatedAt.ToShortDateString()</small></p>
+                                <button class="btn btn-outline-primary me-2" @onclick="() => StartEdit(note.Id)"><i class="bi bi-pencil"></i> Edit</button>
+                                <button class="btn btn-outline-danger" @onclick="() => DeleteNote(note.Id)"><i class="bi bi-trash"></i> Delete</button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="text-center text-muted">No notes yet. Create one above!</p>
+    }
+</div>
+@code {
+    private List<Note>? notes;
+    private Note newNote = new Note();
+    private int editingNoteId = -1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        notes = await NoteService.GetNotesAsync();
+    }
+
+    private async Task CreateNote()
+    {
+        await NoteService.CreateNoteAsync(newNote);
+        newNote = new Note();
+        notes = await NoteService.GetNotesAsync();
+    }
+
+    private void StartEdit(int id)
+    {
+        editingNoteId = id;
+    }
+
+    private async Task SaveEdit(Note note)
+    {
+        await NoteService.UpdateNoteAsync(note);
+        editingNoteId = -1;
+        notes = await NoteService.GetNotesAsync();
+    }
+
+    private void CancelEdit()
+    {
+        editingNoteId = -1;
+    }
+
+    private async Task DeleteNote(int id)
+    {
+        await NoteService.DeleteNoteAsync(id);
+        notes = await NoteService.GetNotesAsync();
+    }
+
+    private string GetColor(string priority)
+    {
+        return priority switch
+        {
+            "Low" => "#d4edda",  // green
+            "Medium" => "#fff3cd",  // yellow
+            "High" => "#f8d7da",  // red
+            _ => "white"
+        };
+    }
+}
